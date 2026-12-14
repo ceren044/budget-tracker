@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kişisel Bütçe ve Harcama Takip Uygulaması</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- GİRİŞ / KAYIT EKRANI -->
+  <div id="auth-section" class="auth-container">
+    <div class="auth-card">
+      <h1>Budget Tracker</h1>
+      <p class="subtitle">Kişisel Bütçe ve Harcama Takip Uygulaması</p>
+
+      <div class="auth-tabs">
+        <button id="tab-login" class="active" onclick="switchAuthTab('login')">Giriş Yap</button>
+        <button id="tab-register" onclick="switchAuthTab('register')">Kayıt Ol</button>
+      </div>
+
+      <div id="auth-error" class="alert error hidden"></div>
+      <div id="auth-success" class="alert success hidden"></div>
+
+      <!-- Giriş Formu -->
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label>E-posta</label>
+          <input type="email" id="login-email" required placeholder="ornek@email.com">
+        </div>
+        <div class="form-group">
+          <label>Şifre</label>
+          <input type="password" id="login-password" required placeholder="••••••">
+        </div>
+        <button type="submit" class="btn primary full">Giriş Yap</button>
+      </form>
+
+      <!-- Kayıt Formu -->
+      <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label>Ad Soyad</label>
+          <input type="text" id="reg-name" required placeholder="Adınız Soyadınız">
+        </div>
+        <div class="form-group">
+          <label>E-posta</label>
+          <input type="email" id="reg-email" required placeholder="ornek@email.com">
+        </div>
+        <div class="form-group">
+          <label>Şifre (En az 4 karakter)</label>
+          <input type="password" id="reg-password" required minlength="4" placeholder="••••••">
+        </div>
+        <button type="submit" class="btn primary full">Kayıt Ol</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ANA UYGULAMA EKRANI -->
+  <div id="app-section" class="hidden">
+    <header class="navbar">
+      <div class="nav-brand">Budget Tracker</div>
+      <div class="nav-user">
+        <span id="user-greeting"></span>
+        <select id="currency-select" onchange="changeCurrency(this.value)" style="width:auto; padding:5px 8px; font-size:0.85rem;">
+          <option value="₺">₺ TL</option>
+          <option value="$">$ USD</option>
+          <option value="€">€ EUR</option>
+        </select>
+        <button class="btn secondary small" id="privacy-toggle" onclick="togglePrivacy()" title="Tutarları Gizle/Göster">👁️</button>
+        <button class="btn secondary small" id="lang-toggle" onclick="toggleLanguage()">🌐 EN</button>
+        <button class="btn secondary small" id="theme-toggle" onclick="toggleTheme()">🌙 Karanlık Mod</button>
+        <button class="btn danger small" onclick="handleLogout()">Çıkış Yap</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Bütçe Limit Uyarıları Alanı -->
+      <div id="limit-alerts"></div>
+
+      <!-- Aylık Özet Kartları -->
+      <section class="summary-grid">
+        <div class="card summary-card income">
+          <span>Toplam Gelir</span>
+          <h2 id="total-income">0,00 ₺</h2>
+        </div>
+        <div class="card summary-card expense">
+          <span>Toplam Gider</span>
+          <h2 id="total-expense">0,00 ₺</h2>
+        </div>
+        <div class="card summary-card balance">
+          <span>Kalan Bakiye</span>
+          <h2 id="total-balance">0,00 ₺</h2>
+        </div>
+      </section>
+
+      <!-- Akıllı Finansal Analiz & 6 Aylık Grafik -->
+      <section class="main-grid">
+        <div class="card">
+          <h3>Finansal Sağlık & Akıllı Analiz</h3>
+          <div id="health-score-box" style="margin-bottom: 14px;"></div>
+          <div id="smart-insights" style="display:flex; flex-direction:column; gap:8px; font-size:0.92rem;"></div>
+          <div id="rule-503020" style="margin-top: 16px; padding-top: 14px; border-top: 1px solid #e5e7eb;"></div>
+        </div>
+        <div class="card">
+          <h3>Son 6 Ay Gelir - Gider Karşılaştırması</h3>
+          <canvas id="monthly-bar-chart" style="max-height: 240px;"></canvas>
+        </div>
+      </section>
+
+      <!-- Ana Grid: İşlem Ekle + İşlem Listesi -->
+      <section class="main-grid">
+        <!-- Gelir / Gider Ekleme & Düzenleme Formu -->
+        <div class="card">
+          <h3 id="tx-form-title">Yeni İşlem Ekle</h3>
+          <div id="tx-error" class="alert error hidden"></div>
+
+          <!-- Hızlı İşlem Şablonları -->
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;">
+            <button type="button" class="btn secondary small" onclick="quickAdd('gider', 100, 'Gıda', 'Kahve / Atıştırmalık')">☕ Kahve (100)</button>
+            <button type="button" class="btn secondary small" onclick="quickAdd('gider', 50, 'Ulaşım', 'Toplu Taşıma')">🚌 Ulaşım (50)</button>
+            <button type="button" class="btn secondary small" onclick="quickAdd('gider', 350, 'Gıda', 'Market Alışverişi')">🛒 Market (350)</button>
+          </div>
+
+          <form id="tx-form" onsubmit="handleTransactionSubmit(event)">
+            <input type="hidden" id="tx-id">
+            <div class="form-group">
+              <label>İşlem Türü</label>
+              <select id="tx-type" required>
+                <option value="gider">Gider</option>
+                <option value="gelir">Gelir</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tutar</label>
+              <input type="number" id="tx-amount" step="0.01" min="0.01" required placeholder="Örn: 250.50">
+            </div>
+            <div class="form-group">
+              <label>Kategori</label>
+              <select id="tx-category" required>
+                <option value="Gıda">Gıda</option>
+                <option value="Kira / Fatura">Kira / Fatura</option>
+                <option value="Ulaşım">Ulaşım</option>
+                <option value="Eğitim">Eğitim</option>
+                <option value="Sağlık">Sağlık</option>
+                <option value="Eğlence">Eğlence</option>
+                <option value="Maaş">Maaş</option>
+                <option value="Ek Gelir">Ek Gelir</option>
+                <option value="Diğer">Diğer</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tarih</label>
+              <input type="date" id="tx-date" required>
+            </div>
+            <div class="form-group">
+              <label>Açıklama (İsteğe bağlı)</label>
+              <input type="text" id="tx-desc" placeholder="Örn: Market alışverişi">
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn primary" id="tx-submit-btn">Kaydet</button>
+              <button type="button" class="btn secondary hidden" id="tx-cancel-btn" onclick="resetTxForm()">İptal</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- İşlem Geçmişi ve Filtreleme -->
+        <div class="card">
+          <div class="card-header">
+            <h3>İşlem Geçmişi</h3>
+            <div class="filters">
+              <input type="text" id="filter-search" placeholder="Açıklama ara..." oninput="renderDashboard()">
+              <input type="month" id="filter-month" onchange="renderDashboard()">
+              <select id="filter-category" onchange="renderDashboard()">
+                <option value="ALL">Tüm Kategoriler</option>
+                <option value="Gıda">Gıda</option>
+                <option value="Kira / Fatura">Kira / Fatura</option>
+                <option value="Ulaşım">Ulaşım</option>
+                <option value="Eğitim">Eğitim</option>
+                <option value="Sağlık">Sağlık</option>
+                <option value="Eğlence">Eğlence</option>
+                <option value="Maaş">Maaş</option>
+                <option value="Ek Gelir">Ek Gelir</option>
+                <option value="Diğer">Diğer</option>
+              </select>
+              <button type="button" class="btn secondary small" onclick="exportCSV()">Excel (CSV) İndir</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tarih</th>
+                  <th>Tür</th>
+                  <th>Kategori</th>
+                  <th>Açıklama</th>
+                  <th>Tutar</th>
+                  <th>İşlem</th>
+                </tr>
+              </thead>
+              <tbody id="tx-list"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Alt Grid: Bütçe Limitleri & Kategori Dağılımı -->
+      <section class="main-grid">
+        <!-- Bütçe Limitleri -->
+        <div class="card">
+          <h3>Kategori Bütçe Limitleri</h3>
+          <form class="inline-form" onsubmit="handleLimitSubmit(event)">
+            <select id="limit-category" required>
+              <option value="Gıda">Gıda</option>
+              <option value="Kira / Fatura">Kira / Fatura</option>
+              <option value="Ulaşım">Ulaşım</option>
+              <option value="Eğitim">Eğitim</option>
+              <option value="Sağlık">Sağlık</option>
+              <option value="Eğlence">Eğlence</option>
+              <option value="Diğer">Diğer</option>
+            </select>
+            <input type="number" id="limit-amount" step="0.01" min="0.01" required placeholder="Aylık Limit">
+            <button type="submit" class="btn primary">Belirle</button>
+          </form>
+          <div id="limits-list" class="progress-list"></div>
+        </div>
+
+        <!-- Kategori Harcama Dağılımı -->
+        <div class="card">
+          <h3>Kategori Bazlı Harcama Dağılımı</h3>
+          <canvas id="expense-pie-chart" style="max-height: 260px; margin-bottom: 16px;"></canvas>
+          <div id="category-chart" class="progress-list"></div>
+        </div>
+      </section>
+
+      <!-- Tasarruf Hedefleri & Rozetler -->
+      <section class="main-grid">
+        <!-- Tasarruf Hedefleri -->
+        <div class="card">
+          <h3>Tasarruf Hedefleri</h3>
+          <form class="inline-form" onsubmit="handleGoalSubmit(event)">
+            <input type="text" id="goal-title" required placeholder="Hedef (Örn: Araba)">
+            <input type="number" id="goal-target" step="0.01" min="0.01" required placeholder="Hedef Tutar">
+            <button type="submit" class="btn primary">Ekle</button>
+          </form>
+          <div id="goals-list" class="progress-list"></div>
+        </div>
+
+        <!-- Rozet Sistemi -->
+        <div class="card">
+          <h3>Kazanılan Rozetler</h3>
+          <div id="badges-list" class="badges-grid"></div>
+        </div>
+      </section>
+      <!-- Özel Kategoriler & Borç / Alacak Takibi -->
+      <section class="main-grid">
+        <!-- Özel Kategori Oluşturma -->
+        <div class="card">
+          <h3>Özel Kategoriler</h3>
+          <form class="inline-form" onsubmit="handleCustomCategorySubmit(event)">
+            <input type="text" id="custom-cat-name" required placeholder="Örn: Kahve, Spor, Evcil Hayvan">
+            <button type="submit" class="btn primary">Ekle</button>
+          </form>
+          <div id="custom-categories-list" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;"></div>
+        </div>
+
+        <!-- Borç / Alacak Takibi -->
+        <div class="card">
+          <h3>Borç / Alacak Takibi</h3>
+          <form class="inline-form" onsubmit="handleDebtSubmit(event)">
+            <input type="text" id="debt-person" required placeholder="Kişi (Örn: Ahmet)">
+            <select id="debt-type" required>
+              <option value="alacak">Alacak</option>
+              <option value="borc">Borç</option>
+            </select>
+            <input type="number" id="debt-amount" step="0.01" min="0.01" required placeholder="Tutar">
+            <button type="submit" class="btn primary">Ekle</button>
+          </form>
+          <div id="debts-list" class="progress-list" style="margin-top:12px;"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
